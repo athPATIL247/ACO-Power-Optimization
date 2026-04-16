@@ -1,0 +1,2551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SWARM-4 ACO | Tactical City Drone Simulation</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap');
+
+:root {
+    --text-main: #1a202c;
+    --text-muted: #4a5568;
+    --text-light: #718096;
+    --bg-panel: rgba(255, 255, 255, 0.85);
+    --bg-panel-darker: rgba(240, 244, 248, 0.9);
+    --border: rgba(203, 213, 225, 0.6);
+    --accent-blue: #2b6cb0;
+    --accent-green: #2f855a;
+    --accent-red: #c53030;
+    --accent-yellow: #b7791f;
+    --font-ui: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --shadow: 0 8px 32px rgba(31, 38, 135, 0.15);
+}
+
+* { 
+    margin: 0; 
+    padding: 0; 
+    box-sizing: border-box; 
+}
+
+body { 
+    background: #87CEEB; 
+    font-family: var(--font-ui); 
+    color: var(--text-main); 
+    overflow: hidden; 
+    height: 100vh; 
+    width: 100vw; 
+}
+
+canvas { 
+    display: block; 
+}
+
+/* =========================================
+   HEADER & GLOBAL UI
+========================================= */
+#hdr { 
+    position: fixed; 
+    top: 0; left: 0; right: 0; 
+    height: 56px; 
+    background: rgba(255, 255, 255, 0.95); 
+    border-bottom: 1px solid var(--border); 
+    display: flex; 
+    align-items: center; 
+    justify-content: space-between; 
+    padding: 0 24px; 
+    z-index: 200; 
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05); 
+}
+
+.logo { 
+    font-weight: 800; 
+    font-size: 18px; 
+    letter-spacing: 2px; 
+    color: #1a202c; 
+}
+
+#timer { 
+    font-family: var(--font-mono); 
+    font-size: 20px; 
+    font-weight: 700; 
+    color: var(--accent-blue); 
+}
+
+#hst { 
+    font-size: 12px; 
+    font-weight: 800; 
+    color: var(--text-light); 
+    letter-spacing: 1.5px; 
+    text-transform: uppercase;
+}
+
+/* =========================================
+   SIDE PANELS (Glassmorphism)
+========================================= */
+.panel {
+    position: fixed; 
+    top: 70px; 
+    width: 240px; 
+    background: var(--bg-panel); 
+    border: 1px solid var(--border); 
+    border-radius: 12px; 
+    padding: 12px; 
+    z-index: 100; 
+    backdrop-filter: blur(16px); 
+    -webkit-backdrop-filter: blur(16px); 
+    box-shadow: var(--shadow); 
+    max-height: calc(100vh - 160px); 
+    overflow-y: auto; 
+    scrollbar-width: none;
+}
+
+.panel::-webkit-scrollbar { display: none; }
+#lp { left: 20px; max-height: calc(100vh - 320px); } 
+#rp { right: 20px; max-height: calc(100vh - 360px); }
+
+.pt { 
+    font-size: 10px; 
+    font-weight: 800; 
+    letter-spacing: 1.5px; 
+    color: var(--text-muted); 
+    border-bottom: 2px solid #e2e8f0; 
+    padding-bottom: 6px; 
+    margin-bottom: 10px; 
+    text-transform: uppercase; 
+}
+
+/* =========================================
+   DRONE CARDS
+========================================= */
+.dc { 
+    background: #ffffff; 
+    border: 1px solid #e2e8f0; 
+    border-radius: 8px; 
+    padding: 12px; 
+    margin-bottom: 10px; 
+    box-shadow: 0 2px 4px rgba(0,0,0,0.02); 
+    transition: all 0.2s ease; 
+}
+
+.dc.lead { 
+    border-color: var(--accent-yellow); 
+    border-left: 4px solid var(--accent-yellow); 
+    background: #fffff0;
+}
+
+.dc.warn { 
+    border-color: var(--accent-red) !important; 
+    background: #fff5f5; 
+    border-left: 4px solid var(--accent-red);
+}
+
+.dc.idle { opacity: 0.6; }
+
+.dn { 
+    font-size: 12px; 
+    font-weight: 800; 
+    margin-bottom: 8px; 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center;
+}
+
+.dn.l { color: var(--accent-yellow); } 
+.dn.f { color: var(--text-main); }
+
+.br { 
+    display: flex; 
+    align-items: center; 
+    gap: 8px; 
+    margin-bottom: 6px; 
+}
+
+.bl { 
+    font-family: var(--font-mono); 
+    font-size: 10px; 
+    width: 28px; 
+    color: var(--text-muted); 
+    font-weight: 600;
+}
+
+.bt { 
+    flex: 1; 
+    height: 8px; 
+    background: #edf2f7; 
+    border-radius: 4px; 
+    overflow: hidden; 
+}
+
+.bf { 
+    height: 100%; 
+    border-radius: 4px; 
+    transition: width 0.3s ease-out; 
+}
+
+.bf.pw { background: var(--accent-green); }
+.bf.pw.lo { background: var(--accent-red); }
+.bf.sg { background: var(--accent-blue); }
+
+.bv { 
+    font-family: var(--font-mono); 
+    font-size: 10px; 
+    width: 32px; 
+    text-align: right; 
+    font-weight: 700; 
+}
+
+.ds { 
+    font-family: var(--font-mono); 
+    font-size: 10px; 
+    margin-top: 6px; 
+    color: var(--text-muted); 
+    display: flex;
+    justify-content: space-between;
+}
+
+.sa { color: var(--accent-green); font-weight: bold; } 
+.sw { color: var(--accent-yellow); font-weight: bold; } 
+.se { color: var(--accent-red); font-weight: bold; }
+
+.pb { 
+    display: inline-block; 
+    font-size: 9px; 
+    font-weight: 800; 
+    padding: 3px 6px; 
+    border-radius: 4px; 
+}
+
+.pm { background: #e2e8f0; color: #4a5568; } 
+.pp { background: #c6f6d5; color: #22543d; } 
+.pa { background: #bee3f8; color: #2a4365; } 
+.pr { background: #fed7d7; color: #742a2a; }
+
+/* =========================================
+   ACO & RESEARCH PARAMETER ROWS
+========================================= */
+.ar { 
+    display: flex; 
+    justify-content: space-between; 
+    font-family: var(--font-mono); 
+    font-size: 11px; 
+    padding: 6px 0; 
+    border-bottom: 1px dashed #cbd5e0; 
+}
+
+.ar:last-child { border-bottom: none; }
+.av { color: var(--accent-blue); font-weight: 700; }
+
+.param-slider {
+    width: 100%;
+    margin-top: 4px;
+}
+.param-container {
+    background: rgba(255,255,255,0.5);
+    padding: 8px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    border: 1px solid rgba(0,0,0,0.05);
+}
+
+/* =========================================
+   BOTTOM CONTROLS
+========================================= */
+#ctrl { 
+    position: fixed; 
+    bottom: 20px; 
+    left: 50%; 
+    transform: translateX(-50%); 
+    display: flex; 
+    gap: 12px; 
+    align-items: center; 
+    z-index: 200; 
+    background: var(--bg-panel); 
+    padding: 12px 20px; 
+    border-radius: 12px; 
+    box-shadow: var(--shadow); 
+    backdrop-filter: blur(16px); 
+    border: 1px solid var(--border); 
+}
+
+.cg { 
+    display: flex; 
+    align-items: center; 
+    gap: 10px; 
+    border-right: 1px solid #cbd5e0; 
+    padding-right: 12px; 
+}
+
+.cg:last-child { border-right: none; padding-right: 0; }
+
+.cl { 
+    font-size: 10px; 
+    font-weight: 800; 
+    color: var(--text-light); 
+    letter-spacing: 1px; 
+}
+
+.cb { 
+    background: #ffffff; 
+    border: 1px solid #cbd5e0; 
+    color: var(--text-main); 
+    font-family: var(--font-ui); 
+    font-size: 11px; 
+    font-weight: 700; 
+    padding: 8px 16px; 
+    cursor: pointer; 
+    border-radius: 6px; 
+    transition: all 0.2s ease; 
+}
+
+.cb:hover { 
+    background: #f7fafc; 
+    border-color: #a0aec0; 
+    transform: translateY(-1px);
+}
+
+.cb.act { 
+    background: var(--accent-blue); 
+    color: white; 
+    border-color: var(--accent-blue); 
+    box-shadow: 0 4px 12px rgba(43, 108, 176, 0.3);
+}
+
+.cb.d { 
+    border-color: #fc8181; 
+    color: #e53e3e; 
+}
+
+.cb.d:hover { 
+    background: #fff5f5; 
+}
+
+.cb.sel { 
+    background: #ebf8ff; 
+    border-color: #63b3ed; 
+    color: #2b6cb0; 
+}
+
+input[type=range] { 
+    -webkit-appearance: none; 
+    width: 80px; 
+    height: 4px; 
+    background: #cbd5e0; 
+    border-radius: 2px; 
+    outline: none; 
+}
+
+input[type=range]::-webkit-slider-thumb { 
+    -webkit-appearance: none; 
+    width: 14px; 
+    height: 14px; 
+    background: var(--accent-blue); 
+    border-radius: 50%; 
+    cursor: pointer; 
+    transition: transform 0.1s;
+}
+
+input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+}
+
+/* =========================================
+   SYSTEM LOG
+========================================= */
+#logbox { 
+    top: auto;
+    bottom: 90px; 
+    left: 20px; 
+    width: 280px; 
+    height: 140px; 
+    background: var(--bg-panel); 
+    border: 1px solid var(--border); 
+    border-radius: 12px; 
+    padding: 10px; 
+    z-index: 100; 
+    backdrop-filter: blur(16px); 
+    box-shadow: var(--shadow); 
+}
+
+#lgi { 
+    font-family: var(--font-mono); 
+    font-size: 10px; 
+    line-height: 1.6; 
+    overflow-y: auto; 
+    height: calc(100% - 24px); 
+    color: var(--text-muted); 
+    scrollbar-width: thin; 
+    scrollbar-color: #cbd5e0 transparent;
+}
+
+.lw { color: var(--accent-yellow); } 
+.ld { color: var(--accent-red); font-weight: bold; } 
+.li { color: var(--accent-blue); }
+
+/* =========================================
+   MINIMAP
+========================================= */
+#mm { 
+    top: auto;
+    bottom: 90px; 
+    right: 20px; 
+    width: 180px; 
+    height: 180px; 
+    background: #ffffff; 
+    border: 1px solid var(--border); 
+    border-radius: 12px; 
+    z-index: 100; 
+    cursor: crosshair; 
+    box-shadow: var(--shadow); 
+    overflow: hidden; 
+}
+
+/* =========================================
+   MISSION STATUS BOX
+========================================= */
+#mbox { 
+    display: none;
+    position: fixed; 
+    top: 70px; 
+    left: 50%; 
+    transform: translateX(-50%); 
+    background: var(--bg-panel); 
+    border: 1px solid var(--border); 
+    border-radius: 12px; 
+    padding: 12px 24px; 
+    z-index: 100; 
+    text-align: center; 
+    backdrop-filter: blur(16px); 
+    box-shadow: var(--shadow); 
+}
+
+#mphase { 
+    font-size: 14px; 
+    font-weight: 800; 
+    letter-spacing: 2px; 
+    color: var(--accent-blue); 
+    margin-bottom: 4px; 
+}
+
+#mdet { 
+    font-size: 11px; 
+    font-weight: 600;
+    color: var(--text-muted); 
+}
+
+/* =========================================
+   COLLISION ALERT
+========================================= */
+#alert { 
+    position: fixed; 
+    top: 150px; 
+    left: 50%; 
+    transform: translateX(-50%); 
+    background: #fff5f5; 
+    border: 2px solid #e53e3e; 
+    color: #c53030; 
+    font-weight: 800; 
+    font-size: 14px; 
+    letter-spacing: 1.5px; 
+    padding: 10px 24px; 
+    border-radius: 8px; 
+    z-index: 300; 
+    display: none; 
+    animation: blink 0.5s infinite; 
+    box-shadow: 0 8px 24px rgba(229,62,62,0.4); 
+}
+
+@keyframes blink { 
+    0%, 100% { opacity: 1; transform: translateX(-50%) scale(1); } 
+    50% { opacity: 0.7; transform: translateX(-50%) scale(1.05); } 
+}
+
+/* =========================================
+   HUD TOGGLES
+========================================= */
+.hud-hidden { 
+    opacity: 0; 
+    pointer-events: none; 
+    transform: translateY(20px) scale(0.95); 
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
+}
+
+#lp, #rp, #logbox, #mm { 
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
+    transform-origin: center;
+}
+
+#hud-toggle { 
+    display: flex; 
+    gap: 8px; 
+    align-items: center;
+}
+
+.ht { 
+    background: var(--bg-panel); 
+    border: 1px solid var(--border); 
+    color: var(--text-muted); 
+    font-family: var(--font-ui); 
+    font-size: 10px; 
+    font-weight: 800; 
+    padding: 8px 12px; 
+    cursor: pointer; 
+    border-radius: 6px; 
+    text-align: left; 
+    transition: all 0.2s ease; 
+    box-shadow: 0 2px 5px rgba(0,0,0,0.05); 
+}
+
+.ht:hover { 
+    background: #f7fafc; 
+    color: var(--text-main); 
+    border-color: #a0aec0;
+}
+
+.ht.off { 
+    border-color: #e2e8f0; 
+    color: #a0aec0; 
+    background: #f7fafc; 
+    text-decoration: line-through; 
+}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div id="hdr">
+  <div class="logo">SWARM-4</div>
+  <div style="display:flex; gap:16px; align-items:center;">
+      <div id="hud-toggle" style="display:flex; gap:8px;">
+        <button class="ht" id="ht-fleet" onclick="toggleHUD('lp','ht-fleet','TELEMETRY')">[ TELEMETRY ]</button>
+        <button class="ht" id="ht-aco"   onclick="toggleHUD('rp','ht-aco','ENGINE & MODEL')">[ ENGINE & MODEL ]</button>
+        <button class="ht" id="ht-log"   onclick="toggleHUD('logbox','ht-log','TERMINAL')">[ TERMINAL ]</button>
+        <button class="ht" id="ht-map"   onclick="toggleHUD('mm','ht-map','MINIMAP')">[ MINIMAP ]</button>
+      </div>
+      <div id="timer">00:00:00</div>
+      <div id="hst">STANDBY</div>
+  </div>
+</div>
+
+<div id="alert">WARNING: PROXIMITY ALERT TRIGGERED</div>
+
+<div id="mbox">
+  <div id="mphase">STANDBY</div>
+  <div id="mdet">Awaiting Commander Input</div>
+  <div style="font-size:10px; color:var(--text-light); margin-top:8px; font-family:var(--font-mono);">
+    SIM TIME RATIO: 1s = 5m REAL
+  </div>
+</div>
+
+<div id="lp" class="panel">
+  <div class="pt">FLEET TELEMETRY (12 UNITS)</div>
+  <div id="dcards"></div>
+</div>
+
+<div id="rp" class="panel">
+  <div class="pt">ACO ENGINE METRICS</div>
+  <div class="ar"><span>TOTAL ITERS</span><span class="av" id="ri">0</span></div>
+  <div class="ar"><span>GLOBAL BEST COST</span><span class="av" id="rc">---</span></div>
+  <div class="ar"><span>CONVERGENCE</span><span class="av" id="rv">IDLE</span></div>
+  <div class="ar"><span>WAVE</span><span class="av" id="rwave">0</span></div>
+  <div class="ar"><span>ACTIVE UNITS</span><span class="av" id="rad">0/12</span></div>
+  <div class="ar"><span>ROLE ROTATION</span><span class="av" id="rrot">12s=60min</span></div>
+  <div class="ar"><span>NEXT SWAP IN</span><span class="av" id="rnext">90s</span></div>
+  
+  <br>
+  
+  <div class="pt">LINEAR REGRESSION POWER MODEL</div>
+  <div style="font-size:10px; color:var(--text-muted); margin-bottom:10px; line-height:1.4;">
+    P = β₀ + β₁(v_xy) + β₂(v_z) + β₃(ω)
+  </div>
+  
+  <div class="param-container">
+    <div class="ar" style="border:none; padding:2px 0;">
+        <span>β₀ (Base Hover)</span>
+        <span class="av" id="valB0">3.617</span>
+    </div>
+  </div>
+
+  <div class="param-container">
+    <div class="ar" style="border:none; padding:2px 0;">
+        <span>β₁ (Translational/Forward)</span>
+        <span class="av" id="valB1">0.153</span>
+    </div>
+  </div>
+
+  <div class="param-container">
+    <div class="ar" style="border:none; padding:2px 0;">
+        <span>β₂ (Vertical Climb/Gravity)</span>
+        <span class="av" id="valB2">-0.118</span>
+    </div>
+  </div>
+
+  <div class="param-container">
+    <div class="ar" style="border:none; padding:2px 0;">
+        <span>β₃ (Angular Yaw)</span>
+        <span class="av" id="valB3">8.853</span>
+    </div>
+  </div>
+
+  <br>
+  <div class="pt">TACTICAL OBJECTIVES</div>
+  <div id="tlist"></div>
+</div>
+
+<div id="logbox" class="panel">
+  <div class="pt" style="margin-bottom:8px;">SYSTEM TERMINAL</div>
+  <div id="lgi"></div>
+</div>
+
+
+
+<div id="mm" class="panel" style="padding:0;">
+    <canvas id="mmc" width="180" height="180"></canvas>
+</div>
+
+<div id="ctrl">
+  <div class="cg">
+    <span class="cl">SIM ENGINE</span>
+    <button class="cb act" id="bplay" onclick="togglePause()">PAUSE</button>
+    <button class="cb" onclick="doReset()">RESET</button>
+  </div>
+  <div class="cg">
+    <span class="cl">TIME DILATION</span>
+    <input type="range" id="spd" min="0.2" max="5" step="0.1" value="1" oninput="SS=+this.value;document.getElementById('sv').textContent=SS.toFixed(1)+'x'">
+    <span id="sv" style="font-size:12px;font-family:var(--font-mono);font-weight:700;color:var(--accent-blue);width:35px;display:inline-block;">1.0x</span>
+  </div>
+  <div class="cg">
+    <span class="cl">SWARM MODE</span>
+    <button class="cb sel" id="btnMulti" onclick="setMode('multi')">MULTI-TARGET</button>
+    <button class="cb" id="btnSingle" onclick="setMode('single')">LEADER-FOLLOWER</button>
+  </div>
+  <div class="cg">
+    <span class="cl">DEPLOYMENT</span>
+    <button class="cb act" onclick="deployWave()" style="background:var(--accent-green);border-color:var(--accent-green);">LAUNCH WAVE 1</button>
+    <button class="cb d" onclick="doRTB()">FORCE RTB</button>
+    <button class="cb d" onclick="killLeader()" title="Kill active wave leader to test system failover">TEST FAILOVER</button>
+  </div>
+  <div class="cg">
+    <span class="cl">OBSERVATION</span>
+    <button class="cb" onclick="CAM='orbit'">ORBIT</button>
+    <button class="cb" onclick="CAM='top'">SATCOM</button>
+    <button class="cb" onclick="CAM='follow'">FOLLOW</button>
+    <button class="cb" onclick="CAM='chase'">CHASE</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============================================================================
+// LOGGING SYSTEM (Must be initialized first for boot sequence)
+// ============================================================================
+var logLines = []; 
+var logBuffer = [];
+
+function log(msg, cls) {
+    var el = document.getElementById('lgi'); 
+    if (!el) {
+        logBuffer.push({msg: msg, cls: cls});
+        return;
+    }
+    // Flush buffer on first run
+    while (logBuffer.length) { 
+        var b = logBuffer.shift();
+        var bd = document.createElement('div'); 
+        if (b.cls) bd.className = b.cls; 
+        bd.textContent = '[BOOT] ' + b.msg; 
+        el.appendChild(bd); 
+        logLines.push(bd); 
+    }
+
+    var d = document.createElement('div'); 
+    if (cls) d.className = cls; 
+    
+    // Add timestamp
+    var ts = new Date().toISOString().substr(11, 8);
+    d.textContent = '[' + ts + '] ' + msg;
+    
+    el.appendChild(d); 
+    logLines.push(d); 
+    
+    // Keep log short
+    if (logLines.length > 100) {
+        el.removeChild(logLines.shift()); 
+    }
+    el.scrollTop = el.scrollHeight;
+}
+
+// ============================================================================
+// THREE.JS SCENE SETUP & ENVIRONMENT
+// ============================================================================
+var W = window.innerWidth;
+var H = window.innerHeight;
+var canvas = document.getElementById('c');
+var renderer = new THREE.WebGLRenderer({canvas: canvas, antialias: true});
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+// Soft daytime sky color
+var skyColor = 0x87CEEB;
+renderer.setClearColor(skyColor);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+var scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(skyColor, 0.0015);
+
+var camera = new THREE.PerspectiveCamera(50, W/H, 0.5, 4000);
+
+var CAM = 'orbit';
+var CAMTHETA = 0.5;
+var CAMPHI = 1.1;
+var CAMR = 200;
+var CAMTGT = new THREE.Vector3(0, 0, 0);
+
+// Lighting: Hemisphere for soft ambient outdoor light
+var hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.5);
+hemiLight.position.set(0, 300, 0);
+scene.add(hemiLight);
+
+// Lighting: Directional "Sun" for sharp shadows
+var dirLight = new THREE.DirectionalLight(0xffeedd, 0.9);
+dirLight.position.set(200, 300, 150);
+dirLight.castShadow = true;
+
+// Widen the shadow camera to cover the whole city
+var d = 350;
+dirLight.shadow.camera.left = -d; 
+dirLight.shadow.camera.right = d;
+dirLight.shadow.camera.top = d; 
+dirLight.shadow.camera.bottom = -d;
+dirLight.shadow.camera.far = 1500;
+dirLight.shadow.mapSize.width = 4096; 
+dirLight.shadow.mapSize.height = 4096;
+scene.add(dirLight);
+
+// ============================================================================
+// PROCEDURAL TEXTURE GENERATORS
+// ============================================================================
+// We generate textures via HTML5 Canvas to avoid external asset loading delays.
+
+function createRoadTexture() {
+    var c = document.createElement('canvas'); 
+    c.width = 512; 
+    c.height = 512;
+    var ctx = c.getContext('2d');
+    
+    // Base dark asphalt
+    ctx.fillStyle = '#2d3748'; 
+    ctx.fillRect(0, 0, 512, 512);
+    
+    // Add noise for asphalt texture
+    for(var i=0; i<5000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)';
+        ctx.fillRect(Math.random()*512, Math.random()*512, 2, 2);
+    }
+
+    // Center dashed yellow line
+    ctx.fillStyle = '#ecc94b';
+    for(var y=20; y<512; y+=80) {
+        ctx.fillRect(250, y, 12, 40); 
+    }
+
+    // Side white lines
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(40, 0, 8, 512);
+    ctx.fillRect(464, 0, 8, 512);
+
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping; 
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+}
+
+function createWindowTexture() {
+    var c = document.createElement('canvas'); 
+    c.width = 256; 
+    c.height = 256;
+    var ctx = c.getContext('2d');
+    
+    // Concrete wall base
+    ctx.fillStyle = '#cbd5e0'; 
+    ctx.fillRect(0, 0, 256, 256); 
+    
+    // Dark glass windows
+    for(var y=16; y<256; y+=32) {
+        for(var x=16; x<256; x+=32) {
+            // Slight variation in window color to simulate interior lights
+            if(Math.random() > 0.8) {
+                ctx.fillStyle = '#f6e05e'; // Light on
+            } else {
+                ctx.fillStyle = '#2d3748'; // Light off (dark glass)
+            }
+            ctx.fillRect(x, y, 20, 24);
+            
+            // Add a window frame inner detail
+            ctx.fillStyle = 'rgba(255,255,255,0.1)';
+            ctx.fillRect(x+10, y, 2, 24);
+        }
+    }
+    
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping; 
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+}
+
+function createGrassTexture() {
+    var c = document.createElement('canvas'); 
+    c.width = 256; 
+    c.height = 256;
+    var ctx = c.getContext('2d');
+    
+    // Base green
+    ctx.fillStyle = '#48bb78'; 
+    ctx.fillRect(0, 0, 256, 256);
+    
+    // Grass noise
+    for(var i=0; i<8000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.05)';
+        ctx.fillRect(Math.random()*256, Math.random()*256, 3, 3);
+    }
+    
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping; 
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+}
+
+// Instantiate Materials
+var texRoad = createRoadTexture();
+var matRoad = new THREE.MeshStandardMaterial({ map: texRoad, roughness: 0.9, metalness: 0.1 });
+
+var texWin = createWindowTexture();
+var matBuildingBase = new THREE.MeshStandardMaterial({ map: texWin, roughness: 0.7, metalness: 0.2 });
+
+var texGrass = createGrassTexture();
+var matGrass = new THREE.MeshStandardMaterial({ map: texGrass, roughness: 1.0 });
+
+// ============================================================================
+// PROCEDURAL CITY GENERATOR
+// ============================================================================
+var WORLD = 320; // Expanded world size
+var OBS = []; // Obstacles array for pathfinding
+var blinkMeshes = []; // Red aviation lights
+
+// 1. Ground Plane (Grass)
+var groundGeo = new THREE.PlaneGeometry(WORLD*2, WORLD*2);
+var ground = new THREE.Mesh(groundGeo, matGrass);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+// Repeat grass texture
+texGrass.repeat.set(WORLD/20, WORLD/20);
+scene.add(ground);
+
+// 2. Road Network Constructor
+function buildRoadSegment(cx, cz, length, width, isVertical) {
+    var r = new THREE.Mesh(new THREE.PlaneGeometry(isVertical ? width : length, isVertical ? length : width), matRoad);
+    r.rotation.x = -Math.PI/2;
+    r.position.set(cx, 0.2, cz); // Slightly above ground to prevent z-fighting
+    r.receiveShadow = true;
+    
+    // Align texture properly
+    var cloneTex = texRoad.clone();
+    cloneTex.needsUpdate = true;
+    if (isVertical) {
+        cloneTex.rotation = Math.PI/2;
+        cloneTex.repeat.set(length/40, width/40);
+    } else {
+        cloneTex.rotation = 0;
+        cloneTex.repeat.set(length/40, width/40);
+    }
+    r.material = new THREE.MeshStandardMaterial({ map: cloneTex, roughness: 0.9 });
+    
+    scene.add(r);
+}
+
+// Create Main Grid Roads
+buildRoadSegment(0, 0, WORLD*2, 30, false); // Main East-West
+buildRoadSegment(0, 0, WORLD*2, 30, true);  // Main North-South
+buildRoadSegment(160, 0, WORLD*2, 20, true); // Outer North-South
+buildRoadSegment(-160, 0, WORLD*2, 20, true); // Outer North-South
+buildRoadSegment(0, 160, WORLD*2, 20, false); // Outer East-West
+buildRoadSegment(0, -160, WORLD*2, 20, false); // Outer East-West
+
+// 3. Building Generator with Architectural details
+function mkBuilding(cx, cz, w, d, h) {
+    var group = new THREE.Group();
+    group.position.set(cx, 0, cz);
+
+    // Calculate UV repeats based on size
+    var wReps = Math.max(1, Math.floor(w/12)); 
+    var hReps = Math.max(1, Math.floor(h/12));
+    
+    var bTex = texWin.clone();
+    bTex.needsUpdate = true;
+    bTex.repeat.set(wReps, hReps);
+    var bMat = new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.6 });
+
+    // Main Block
+    var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bMat);
+    mesh.position.y = h/2;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+
+    // Roof details (AC Units, borders)
+    var roofBorder = new THREE.Mesh(new THREE.BoxGeometry(w-1, 2, d-1), new THREE.MeshStandardMaterial({color: 0x888888}));
+    roofBorder.position.y = h + 1;
+    roofBorder.castShadow = true;
+    group.add(roofBorder);
+
+    // Random AC unit on roof
+    var ac = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 4), new THREE.MeshStandardMaterial({color: 0xaaaaaa}));
+    ac.position.set((Math.random()-0.5)*(w-6), h + 1.5, (Math.random()-0.5)*(d-6));
+    ac.castShadow = true;
+    group.add(ac);
+
+    // Aviation lights for tall buildings removed as requested
+    if(h > 35) {
+        // Antenna
+        var ant = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 8), new THREE.MeshStandardMaterial({color: 0x555555}));
+        ant.position.set(0, h + 4, 0);
+        group.add(ant);
+    }
+
+    scene.add(group);
+
+    // Register into Obstacle Array for ACO Pathfinding
+    // safeR includes a buffer to ensure drones don't clip corners
+    var safeR = Math.sqrt((w/2)*(w/2) + (d/2)*(d/2)) + 12;
+    OBS.push({ cx: cx, cz: cz, hw: w/2, hd: d/2, h: h, safeR: safeR });
+}
+
+// Hardcoded City Blocks (arranged around roads)
+var BD = [
+    // NE Quadrant
+    [50, 50, 24, 24, 45], [90, 60, 18, 20, 30], [50, 100, 30, 20, 60], [100, 110, 20, 20, 25],
+    [120, 40, 20, 30, 80], [130, 130, 25, 25, 50], [200, 80, 20, 20, 35], [220, 180, 30, 30, 70],
+    // NW Quadrant
+    [-50, 50, 20, 20, 55], [-90, 60, 25, 18, 40], [-60, 100, 22, 22, 35], [-110, 110, 28, 28, 65],
+    [-130, 50, 20, 20, 25], [-140, 130, 20, 30, 45], [-200, 90, 24, 24, 50], [-230, 190, 25, 25, 40],
+    // SE Quadrant
+    [60, -50, 28, 20, 60], [100, -60, 20, 25, 30], [50, -110, 20, 20, 40], [110, -120, 25, 25, 75],
+    [140, -50, 22, 22, 35], [140, -140, 30, 20, 45], [210, -90, 20, 20, 30], [240, -210, 28, 28, 55],
+    // SW Quadrant
+    [-60, -60, 20, 20, 45], [-100, -50, 24, 24, 30], [-50, -100, 25, 20, 50], [-120, -110, 20, 25, 60],
+    [-150, -60, 20, 20, 40], [-130, -140, 28, 28, 35], [-200, -100, 25, 25, 45], [-220, -220, 30, 30, 85]
+];
+
+BD.forEach(function(b) {
+    mkBuilding(b[0], b[1], b[2], b[3], b[4]);
+});
+
+// 4. Park / Trees Generator
+function mkTree(cx, cz) {
+    var group = new THREE.Group();
+    var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.2, 5), new THREE.MeshStandardMaterial({color: 0x5c4033, roughness: 0.9}));
+    trunk.position.y = 2.5;
+    trunk.castShadow = true;
+    group.add(trunk);
+
+    var leaves = new THREE.Mesh(new THREE.SphereGeometry(4, 7, 7), new THREE.MeshStandardMaterial({color: 0x2e8b57, roughness: 0.8}));
+    leaves.position.y = 7;
+    leaves.castShadow = true;
+    
+    // Slight random squish to make trees look natural
+    leaves.scale.set(1, 0.8 + Math.random()*0.4, 1);
+    group.add(leaves);
+
+    group.position.set(cx, 0, cz);
+    scene.add(group);
+}
+
+// Scatter trees in specific empty park areas
+for(var i=0; i<40; i++) {
+    mkTree( 80 + Math.random()*30,  -80 + Math.random()*30); // SE Park
+    mkTree(-80 + Math.random()*30,   80 + Math.random()*30); // NW Park
+}
+
+log('CITY GENERATION COMPLETE: ' + OBS.length + ' Obstacles Registered', 'li');
+
+// ============================================================================
+// DYNAMIC TRAFFIC SYSTEM
+// ============================================================================
+var cars = [];
+var carMatVariants = [
+    new THREE.MeshStandardMaterial({color: 0xeeeeee, metalness: 0.6, roughness: 0.4}), // White
+    new THREE.MeshStandardMaterial({color: 0x111111, metalness: 0.6, roughness: 0.4}), // Black
+    new THREE.MeshStandardMaterial({color: 0xbb1111, metalness: 0.6, roughness: 0.4}), // Red
+    new THREE.MeshStandardMaterial({color: 0x1133aa, metalness: 0.6, roughness: 0.4}), // Blue
+    new THREE.MeshStandardMaterial({color: 0xddaa11, metalness: 0.6, roughness: 0.4})  // Yellow Cab
+];
+var glassMat = new THREE.MeshStandardMaterial({color: 0x050505, roughness: 0.1, metalness: 0.9});
+var tireMat = new THREE.MeshStandardMaterial({color: 0x050505, roughness: 0.9});
+var rimMat = new THREE.MeshStandardMaterial({color: 0xaaaaaa, metalness: 0.9});
+
+function createWheels(w, d, r) {
+    var wheels = new THREE.Group();
+    var geo = new THREE.CylinderGeometry(r, r, w, 12);
+    geo.rotateZ(Math.PI/2);
+    var wF = new THREE.Mesh(geo, tireMat); wF.position.set(0, r, d);
+    var wB = new THREE.Mesh(geo, tireMat); wB.position.set(0, r, -d);
+    wheels.add(wF, wB);
+    var rGeo = new THREE.CylinderGeometry(r*0.6, r*0.6, w+0.05, 8);
+    rGeo.rotateZ(Math.PI/2);
+    var rF = new THREE.Mesh(rGeo, rimMat); rF.position.set(0, r, d);
+    var rB = new THREE.Mesh(rGeo, rimMat); rB.position.set(0, r, -d);
+    wheels.add(rF, rB);
+    return wheels;
+}
+
+function buildCarMesh(mat) {
+    var g = new THREE.Group();
+    var chassis = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 4.2), mat);
+    chassis.position.y = 0.6; chassis.castShadow = true; g.add(chassis);
+    
+    var cabin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 2.2), glassMat);
+    cabin.position.set(0, 1.25, -0.2); cabin.castShadow = true; g.add(cabin);
+    
+    g.add(createWheels(1.9, 1.3, 0.35));
+    
+    var hlGeo = new THREE.BoxGeometry(0.3, 0.15, 0.1);
+    var hlMat = new THREE.MeshBasicMaterial({color: 0xffffee});
+    var hlL = new THREE.Mesh(hlGeo, hlMat); hlL.position.set(0.6, 0.6, 2.1);
+    var hlR = new THREE.Mesh(hlGeo, hlMat); hlR.position.set(-0.6, 0.6, 2.1);
+    g.add(hlL, hlR);
+    
+    var tlMat = new THREE.MeshBasicMaterial({color: 0xff1111});
+    var tlL = new THREE.Mesh(hlGeo, tlMat); tlL.position.set(0.6, 0.6, -2.1);
+    var tlR = new THREE.Mesh(hlGeo, tlMat); tlR.position.set(-0.6, 0.6, -2.1);
+    g.add(tlL, tlR);
+    return g;
+}
+
+function buildTruckMesh(mat, trailerMat) {
+    var g = new THREE.Group();
+    var cab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.8, 2.6), mat);
+    cab.position.set(0, 1.3, 2.4); cab.castShadow = true; g.add(cab);
+    
+    var cabGlass = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.8, 0.6), glassMat);
+    cabGlass.position.set(0, 1.6, 3.4); g.add(cabGlass);
+    
+    var trailer = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.2, 7.5), trailerMat);
+    trailer.position.set(0, 2.0, -2.5); trailer.castShadow = true; g.add(trailer);
+    
+    g.add(createWheels(2.6, 2.2, 0.45)); // Front
+    g.add(createWheels(2.6, -2.5, 0.45)); // Rear 1
+    g.add(createWheels(2.6, -5.0, 0.45)); // Rear 2
+    
+    var hlGeo = new THREE.BoxGeometry(0.4, 0.2, 0.1);
+    var hlMat = new THREE.MeshBasicMaterial({color: 0xffffee});
+    var hlL = new THREE.Mesh(hlGeo, hlMat); hlL.position.set(0.8, 0.8, 3.7);
+    var hlR = new THREE.Mesh(hlGeo, hlMat); hlR.position.set(-0.8, 0.8, 3.7);
+    g.add(hlL, hlR);
+    return g;
+}
+
+function spawnCar(axis, direction, laneOffset) {
+    var isTruck = Math.random() > 0.75;
+    var baseMat = carMatVariants[Math.floor(Math.random() * carMatVariants.length)];
+    var trailerMat = carMatVariants[Math.floor(Math.random() * carMatVariants.length)];
+    
+    var mesh = isTruck ? buildTruckMesh(baseMat, trailerMat) : buildCarMesh(baseMat);
+    
+    var hL = new THREE.PointLight(0xffffee, 0.6, 30);
+    hL.position.set(0, 1.0, isTruck ? 4.5 : 2.5);
+    mesh.add(hL);
+
+    var speed = (isTruck ? 14 : 22) + Math.random() * 10;
+    
+    if(axis === 'x') {
+        mesh.position.set((Math.random() - 0.5) * WORLD * 2, 0, laneOffset);
+        mesh.rotation.y = direction === 1 ? Math.PI/2 : -Math.PI/2;
+    } else {
+        mesh.position.set(laneOffset, 0, (Math.random() - 0.5) * WORLD * 2);
+        mesh.rotation.y = direction === 1 ? 0 : Math.PI;
+    }
+    scene.add(mesh);
+    cars.push({ mesh: mesh, axis: axis, dir: direction, speed: speed });
+}
+
+// Spawn vehicles on all three East-West roads
+var roadsZ = [0, 160, -160];
+roadsZ.forEach(function(zCenter) {
+    for(var i=0; i<6; i++) spawnCar('x', 1, zCenter + 6);
+    for(var i=0; i<6; i++) spawnCar('x', -1, zCenter - 6);
+});
+
+// Spawn vehicles on all three North-South roads
+var roadsX = [0, 160, -160];
+roadsX.forEach(function(xCenter) {
+    for(var i=0; i<6; i++) spawnCar('z', 1, xCenter + 6);
+    for(var i=0; i<6; i++) spawnCar('z', -1, xCenter - 6);
+});
+
+function updateTraffic(dt, ss) {
+    cars.forEach(function(c) {
+        c.mesh.position[c.axis] += c.speed * c.dir * dt * ss;
+        if(c.mesh.position[c.axis] > WORLD) c.mesh.position[c.axis] = -WORLD;
+        if(c.mesh.position[c.axis] < -WORLD) c.mesh.position[c.axis] = WORLD;
+    });
+}
+
+// ============================================================================
+// ACO PHEROMONE SYSTEM (Intact Core Logic)
+// ============================================================================
+var PH_N = 40; 
+var PH_CELL = (WORLD * 2) / PH_N;
+var pheromones = []; 
+var pheroViz = []; 
+var totalPhDeposits = 0; 
+
+function initPheromones() {
+    pheromones = []; 
+    for(var i=0; i<PH_N; i++) { 
+        pheromones[i] = []; 
+        for(var j=0; j<PH_N; j++) pheromones[i][j] = 0.1; 
+    }
+}
+initPheromones();
+
+function worldToCell(wx, wz) { 
+    return { 
+        row: Math.max(0, Math.min(PH_N-1, Math.floor((wz+WORLD)/PH_CELL))), 
+        col: Math.max(0, Math.min(PH_N-1, Math.floor((wx+WORLD)/PH_CELL))) 
+    }; 
+}
+
+function getCellPheromone(wx, wz) { 
+    var c = worldToCell(wx, wz); 
+    return pheromones[c.row][c.col]; 
+}
+
+function depositPheromone(path, cost) {
+    if(!path || path.length < 2) return; 
+    var deposit = 10.0 / Math.max(1, cost);
+    for(var i=0; i<path.length; i++) { 
+        var c = worldToCell(path[i].x, path[i].z); 
+        pheromones[c.row][c.col] = Math.min(5.0, pheromones[c.row][c.col] + deposit); 
+    }
+}
+
+function evaporatePheromones() { 
+    var rho = 0.75; // Standard evaporation constant
+    for(var i=0; i<PH_N; i++) {
+        for(var j=0; j<PH_N; j++) {
+            pheromones[i][j] = Math.max(0.05, pheromones[i][j] * (1 - rho)); 
+        }
+    }
+}
+
+function updatePheroViz() {
+    // Clear old lines
+    pheroViz.forEach(function(l) {
+        scene.remove(l); 
+        l.geometry.dispose(); 
+        l.material.dispose();
+    }); 
+    pheroViz = [];
+    
+    // Draw new lines where pheromones exist
+    for(var i=0; i<PH_N; i++) {
+        for(var j=0; j<PH_N; j++) {
+            var ph = pheromones[i][j]; 
+            if(ph < 0.3) continue;
+            
+            var wx = -WORLD + j*PH_CELL + PH_CELL/2;
+            var wz = -WORLD + i*PH_CELL + PH_CELL/2;
+            var s = PH_CELL * 0.4;
+            var pts = [
+                new THREE.Vector3(wx-s, 1, wz-s), new THREE.Vector3(wx+s, 1, wz-s),
+                new THREE.Vector3(wx+s, 1, wz+s), new THREE.Vector3(wx-s, 1, wz+s),
+                new THREE.Vector3(wx-s, 1, wz-s)
+            ];
+            
+            var intensity = Math.min(1, ph/2);
+            var geo = new THREE.BufferGeometry().setFromPoints(pts);
+            var mat = new THREE.LineBasicMaterial({color: 0x3182ce, transparent: true, opacity: intensity*0.7});
+            var line = new THREE.Line(geo, mat);
+            
+            scene.add(line); 
+            pheroViz.push(line);
+        }
+    }
+    document.getElementById('rp2').textContent = totalPhDeposits;
+}
+
+// ============================================================================
+// ACO PATHFINDER ENGINE (Intact Logic, expanded for readability)
+// ============================================================================
+function ACOPlanner() { 
+    this.alpha = 1.2; 
+    this.beta = 5; 
+    this.rho = 0.75; 
+    this.Q = 10; 
+    this.nAnts = 30; 
+    this.totalIters = 0; 
+    this.globalBest = Infinity; 
+    this.stag = 0; 
+    this.converged = false; 
+}
+
+
+ACOPlanner.prototype.segClear=function(a,b){
+  var dxFull=b.x-a.x, dyFull=b.y-a.y, dzFull=b.z-a.z;
+  var distFull=Math.sqrt(dxFull*dxFull+dyFull*dyFull+dzFull*dzFull);
+  var N = Math.max(16, Math.floor(distFull / 4)); // Sample every 4 meters tightly
+  for(var s=0;s<=N;s++){
+    var t=s/N;
+    var px=a.x+dxFull*t;
+    var py=a.y+dyFull*t;
+    var pz=a.z+dzFull*t;
+    for(var i=0;i<OBS.length;i++){
+      var o=OBS[i];
+      var horizDist=Math.sqrt(Math.pow(px-o.cx, 2) + Math.pow(pz-o.cz, 2));
+      // Give healthy padding vertically and horizontally
+      if(horizDist<(o.safeR+2) && py<(o.h+5)){
+        return false;
+      }
+    }
+  }
+  return true;
+};
+
+// Power-aware edge cost (Linear Regression Model Cabuk et al. 2024)
+ACOPlanner.prototype.edgeCost=function(a,b,prevDir){
+  if(!this.segClear(a,b)) return 1e8; // hard rejection
+  var dx=b.x-a.x, dy=b.y-a.y, dz=b.z-a.z;
+  var dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+  if(dist<0.001) return 1e7;
+  var dH=Math.abs(dy);
+  var turn=0;
+  if(prevDir){
+    var dot=(dx/dist)*prevDir.x+(dz/dist)*prevDir.z;
+    turn=Math.acos(Math.max(-1,Math.min(1,dot)));
+  }
+
+  var obsPen=0;
+  for(var i=0;i<OBS.length;i++){
+    var o=OBS[i];
+    var odx=b.x-o.cx, odz=b.z-o.cz;
+    var od=Math.sqrt(odx*odx+odz*odz)-o.safeR;
+    if(od<12 && b.y<(o.h+3)) obsPen+=14/(od+0.5);
+  }
+
+  var ph=getCellPheromone(b.x,b.z);
+  var phBonus=this.alpha*(ph/(ph+1))*3;
+
+  var nearObs=false;
+  for(var j=0;j<OBS.length;j++){
+    var oj=OBS[j];
+    var midx=(a.x+b.x)/2, midz=(a.z+b.z)/2;
+    var mdx=midx-oj.cx, mdz=midz-oj.cz;
+    if(Math.sqrt(mdx*mdx+mdz*mdz)<oj.safeR+30){nearObs=true;break;}
+  }
+  var glideDiscount=nearObs?1.0:0.82; 
+
+  // POWER-OPTIMIZED EDGE COST (Cabuk et al. 2024 Regression Model)
+  var Beta0 = 3.61731127;
+  var Beta1 = 0.15371393;
+  var Beta2 = Math.abs(-0.11874969); 
+  var Beta3 = 8.85335471;
+  
+  var dt_est = dist / 20.0; // Cruise speed estimation
+  
+  // Directly calculate predicted battery drain for this edge
+  var powerCost = (Beta0 * dt_est) + (Beta1 * dist) + (Beta2 * dH * 15.0) + (Beta3 * turn * 8.0);
+
+  // Scaled sum to ensure pathfinding explores avoiding obstacles smoothly
+  var baseCost = (powerCost + obsPen*3) * glideDiscount;
+  return Math.max(0.01, baseCost - phBonus);
+};
+
+ACOPlanner.prototype.pathCost=function(path){
+  if(!path||path.length<2) return 1e9;
+  var c=0, prevDir=null;
+  for(var i=0;i<path.length-1;i++){
+    var a=path[i],b=path[i+1];
+    var ec=this.edgeCost(a,b,prevDir);
+    if(ec>=1e7) return 1e9;
+    c+=ec;
+    var dx=b.x-a.x,dz=b.z-a.z,dm=Math.sqrt(dx*dx+dz*dz);
+    if(dm>0.01) prevDir={x:dx/dm,z:dz/dm};
+  }
+  return c;
+};
+
+ACOPlanner.prototype.buildPath=function(start,end,nWP){
+  var CRUISE=20; 
+  var path=[{x:start.x,y:start.y,z:start.z}];
+  var cur={x:start.x,y:start.y,z:start.z};
+  var prevDir=null;
+  for(var w=1;w<nWP;w++){
+    var t=w/nWP;
+    var bx=start.x+(end.x-start.x)*t;
+    var bz=start.z+(end.z-start.z)*t;
+    var by;
+    if(t<0.15)      by=start.y+(CRUISE-start.y)*(t/0.15);
+    else if(t>0.85) by=CRUISE+(end.y-CRUISE)*((t-0.85)/0.15);
+    else            by=CRUISE;
+
+    var spread = Math.max(40, 90*(1-t*0.4)); // WIDER SPREAD to explore sideways paths
+    var best = null, bestC = Infinity;
+    var tries = this.nAnts * 4; // Higher density ants
+
+    var fwdDx=end.x-start.x, fwdDz=end.z-start.z;
+    var fwdAngle = Math.atan2(fwdDx, fwdDz);
+    if(prevDir) fwdAngle = Math.atan2(prevDir.x, prevDir.z);
+
+    for(var k=0; k<tries; k++){
+      // Allow wide 160-degree arc for maneuvering around skyscrapers
+      var arc = (Math.random()-0.5) * 2 * (Math.PI * 160/180);
+      var angle = fwdAngle+arc;
+      var rr = Math.random()*spread;
+      var cx2 = bx+Math.cos(angle)*rr;
+      var cz2 = bz+Math.sin(angle)*rr;
+      
+      var blocked=false;
+      for(var oi=0;oi<OBS.length;oi++){
+        var o=OBS[oi];
+        if(Math.sqrt(Math.pow(cx2-o.cx, 2) + Math.pow(cz2-o.cz, 2)) < o.safeR+2 && by < o.h+3){
+          blocked = true; break;
+        }
+      }
+      if(blocked) continue;
+      
+      var cand={x:cx2, y:by, z:cz2};
+      var cc=this.edgeCost(cur, cand, prevDir);
+      
+      // Goal heuristic
+      var distToGo = Math.sqrt(Math.pow(end.x-cx2, 2) + Math.pow(end.z-cz2, 2));
+      cc += distToGo * 0.15;
+
+      if(cc<bestC) { bestC=cc; best=cand; }
+    }
+    
+    if(!best||bestC>=1e7){
+      var ddx2=end.x-start.x, ddz2=end.z-start.z;
+      var dm2=Math.sqrt(ddx2*ddx2+ddz2*ddz2);
+      var perpX=-ddz2/(dm2+0.001), perpZ=ddx2/(dm2+0.001);
+      var offSide=(w%2===0?1:-1)*50;
+      best={x:bx+perpX*offSide, y:by, z:bz+perpZ*offSide};
+    }
+    path.push(best);
+    var sx=best.x-cur.x, sz=best.z-cur.z, sd=Math.sqrt(sx*sx+sz*sz);
+    if(sd>0.01) prevDir={x:sx/sd,z:sz/sd};
+    cur=best;
+  }
+  path.push({x:end.x,y:Math.max(18,end.y),z:end.z});
+  return path;
+};
+
+ACOPlanner.prototype.repair=function(path){
+  if(!path||path.length<2) return [{x:0,y:20,z:0}];
+  var rep=[{x:path[0].x,y:path[0].y,z:path[0].z}];
+  var currIdx = 0;
+  var safety = 0;
+  
+  while(currIdx < path.length-1 && safety < 80) {
+      safety++;
+      var a = rep[rep.length-1];
+      var b = path[currIdx+1];
+      
+      if(this.segClear(a,b)) {
+          // If the last waypoint, ensure we smoothly land to its target altitude
+          if(currIdx === path.length-2) {
+              rep.push({x:b.x, y:Math.max(18, b.y), z:b.z});
+          } else {
+              rep.push({x:b.x, y:b.y, z:b.z});
+          }
+          currIdx++;
+      } else {
+          // Raycast to find which building we hit first
+          var hitO = null;
+          var l2 = Math.pow(b.x-a.x, 2) + Math.pow(b.z-a.z, 2);
+          if(l2 > 0.001) {
+              for(var ri=0; ri<OBS.length; ri++){
+                var o = OBS[ri];
+                // Project building center onto ray A->B
+                var t = Math.max(0, Math.min(1, ((o.cx - a.x)*(b.x - a.x) + (o.cz - a.z)*(b.z - a.z)) / l2));
+                var projX = a.x + t * (b.x - a.x);
+                var projZ = a.z + t * (b.z - a.z);
+                var distToCenter = Math.sqrt(Math.pow(projX-o.cx, 2) + Math.pow(projZ-o.cz, 2));
+                if(distToCenter < o.safeR + 2 && (a.y+b.y)/2 < o.h + 5){
+                    hitO = o; break;
+                }
+              }
+          }
+          
+          if(hitO) {
+             // Calculate lateral tangent offset to strictly navigate around the building at the SAME altitude
+             var cr = hitO.safeR + 10; // Extra wide berth
+             var dx = b.x - a.x, dz = b.z - a.z;
+             var dm = Math.sqrt(dx*dx + dz*dz) || 1;
+             var nx = -dz/dm, nz = dx/dm; // Perpendicular vector to path
+             
+             var p1 = { x: hitO.cx + nx*cr, y: a.y, z: hitO.cz + nz*cr };
+             var p2 = { x: hitO.cx - nx*cr, y: a.y, z: hitO.cz - nz*cr };
+             
+             // Pick the tangent point that brings us closer to the destination B
+             var d1 = Math.pow(p1.x - b.x, 2) + Math.pow(p1.z - b.z, 2);
+             var d2 = Math.pow(p2.x - b.x, 2) + Math.pow(p2.z - b.z, 2);
+             var bestP = d1 < d2 ? p1 : p2;
+             
+             // Anti-sticking: if the repair point barely moved us, force iteration advance to prevent infinite loop
+             if(Math.pow(bestP.x-a.x, 2) + Math.pow(bestP.z-a.z, 2) < 4) {
+                 currIdx++; 
+             } else {
+                 // Push the tangent point. Do NOT increment currIdx. 
+                 // The next loop iteration will verify the segment from this tangent point cleanly to B.
+                 rep.push(bestP);
+             }
+          } else {
+             // Failsafe exit if obstruction resolution fails mathematically
+             currIdx++;
+          }
+      }
+  }
+  return rep.length>0?rep:[{x:path[0].x,y:path[0].y,z:path[0].z}];
+};
+
+ACOPlanner.prototype.plan=function(start,end,nWP){
+  this.totalIters++;
+  var nAnts=this.converged?Math.max(8,Math.floor(this.nAnts*0.5)):this.nAnts;
+  var bestPath=null, bestCost=Infinity;
+  for(var a=0;a<nAnts;a++){
+    var p=this.buildPath(start,end,nWP||14);
+    if(!p||p.length<2) continue;
+    var c=this.pathCost(p);
+    if(c<bestCost){bestCost=c;bestPath=p;}
+  }
+  if(!bestPath||bestPath.length<2){
+    var safeAlt=0;
+    for(var fi=0;fi<OBS.length;fi++) safeAlt=Math.max(safeAlt,OBS[fi].h);
+    safeAlt+=10;
+    bestPath=[
+      {x:start.x,y:start.y,z:start.z},
+      {x:start.x,y:safeAlt,z:start.z},
+      {x:end.x,y:safeAlt,z:end.z},
+      {x:end.x,y:Math.max(20,end.y),z:end.z}
+    ];
+    bestCost=1000;
+  }
+  if(bestCost<this.globalBest){this.globalBest=bestCost;this.stag=0;}
+  else{this.stag++;}
+  this.converged=(this.stag>18);
+  bestPath=this.repair(bestPath);
+  var SMOOTH_ITER=2; // Run fewer smoothing passes so it stays close to the exact building tangents without shrinking strings into the mesh
+  var SMOOTH_FACTOR=0.35;
+  for(var si=0;si<SMOOTH_ITER;si++){
+    for(var pi=1;pi<bestPath.length-1;pi++){
+      var prev=bestPath[pi-1], curr=bestPath[pi], next=bestPath[pi+1];
+      var mx=(prev.x+next.x)/2;
+      var mz=(prev.z+next.z)/2;
+      var nx2=curr.x+SMOOTH_FACTOR*(mx-curr.x);
+      var nz2=curr.z+SMOOTH_FACTOR*(mz-curr.z);
+      var blocked=false;
+      for(var soi=0;soi<OBS.length;soi++){
+        var so=OBS[soi];
+        if(Math.sqrt(Math.pow(nx2-so.cx, 2) + Math.pow(nz2-so.cz, 2)) < (so.safeR+1) && curr.y < so.h+5){
+          blocked=true;break;
+        }
+      }
+      if(!blocked){ bestPath[pi].x=nx2; bestPath[pi].z=nz2; }
+    }
+  }
+  depositPheromone(bestPath,bestCost);
+  totalPhDeposits++;
+  document.getElementById('ri').textContent=this.totalIters;
+  document.getElementById('rc').textContent=this.globalBest>=1e8?'---':this.globalBest.toFixed(1);
+  return bestPath;
+};
+
+var ACO = new ACOPlanner();
+
+// Visualization of Active Paths
+var pathObjs = {};
+function showPath(id, pts, col, op) {
+    if(pathObjs[id]) { 
+        scene.remove(pathObjs[id]); 
+        pathObjs[id].geometry.dispose(); 
+        pathObjs[id].material.dispose(); 
+    }
+    if(!pts || pts.length < 2) return;
+    
+    var v3Array = pts.map(p => new THREE.Vector3(p.x, p.y, p.z));
+    var geo = new THREE.BufferGeometry().setFromPoints(v3Array);
+    var mat = new THREE.LineDashedMaterial({
+        color: col,
+        dashSize: 4,
+        gapSize: 2,
+        transparent: true,
+        opacity: op || 0.85
+    });
+    var line = new THREE.Line(geo, mat);
+    line.computeLineDistances(); 
+    scene.add(line); 
+    pathObjs[id] = line;
+}
+
+// ============================================================================
+// BASE SPAWN & TACTICAL OBJECTIVES
+// ============================================================================
+var baseGroup = new THREE.Group();
+
+// Central landing pad
+var basePad = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 1, 32), new THREE.MeshStandardMaterial({color: 0x444444}));
+basePad.position.y = 0.5; 
+basePad.receiveShadow = true; 
+baseGroup.add(basePad);
+
+// Inner illuminated ring
+var hDecal = new THREE.Mesh(new THREE.RingGeometry(12, 14, 32), new THREE.MeshBasicMaterial({color: 0x2b6cb0, side: THREE.DoubleSide}));
+hDecal.rotation.x = -Math.PI/2; 
+hDecal.position.y = 1.05; 
+baseGroup.add(hDecal);
+
+scene.add(baseGroup);
+
+// Targets Array
+var TARGETS = [
+    {name: 'ALPHA',   label: 'NE COMPOUND', x: 230,  z: 230}, 
+    {name: 'BRAVO',   label: 'NW FACILITY', x: -225, z: 225},
+    {name: 'CHARLIE', label: 'SW DEPOT',    x: -220, z: -220}, 
+    {name: 'DELTA',   label: 'SE OUTPOST',  x: 225,  z: -225},
+    {name: 'ECHO',    label: 'NORTH RELAY', x: 0,    z: 248}, 
+    {name: 'FOXTROT', label: 'EAST TOWER',  x: 248,  z: 0},
+    {name: 'GOLF',    label: 'SOUTH CACHE', x: 0,    z: -248}, 
+    {name: 'HOTEL',   label: 'WEST BUNKER', x: -248, z: 0}
+];
+
+// Build visual target markers in the 3D world
+var tGroups = [];
+TARGETS.forEach((t, i) => {
+    t.status = 'pending';
+    
+    var g = new THREE.Group(); 
+    g.position.set(t.x, 0.5, t.z);
+    
+    // Base ring
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 0.5, 20), new THREE.MeshStandardMaterial({color: 0xc53030})));
+    
+    // Floating sphere
+    var tsph = new THREE.Mesh(new THREE.SphereGeometry(2, 12, 12), new THREE.MeshBasicMaterial({color: 0xc53030})); 
+    tsph.position.y = 25; 
+    g.add(tsph);
+    
+    // Laser pillar
+    var lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,25,0)]);
+    g.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({color: 0xc53030, transparent: true, opacity: 0.6})));
+    
+    scene.add(g); 
+    t.group = g; 
+    tGroups.push(g);
+});
+
+function updateTargetVis() {
+    TARGETS.forEach(t => {
+        var col = t.status === 'reached' ? 0x2f855a : t.status === 'assigned' ? 0xb7791f : 0xc53030;
+        if(t.group) {
+            t.group.children.forEach(c => { 
+                if(c.material && c.material.color) c.material.color.setHex(col); 
+            });
+        }
+    });
+}
+
+function buildTargetList() {
+    var el = document.getElementById('tlist'); 
+    el.innerHTML = '';
+    TARGETS.forEach(t => {
+        var row = document.createElement('div'); 
+        row.className = 'ar';
+        var cls = t.status === 'reached' ? 'sa' : t.status === 'assigned' ? 'sw' : 'se';
+        row.innerHTML = '<span style="color:var(--text-main);font-weight:700;">OBJ-' + t.name + '</span><span class="' + cls + '">' + t.status.toUpperCase() + '</span>';
+        el.appendChild(row);
+    });
+}
+buildTargetList();
+
+// ============================================================================
+// DRONE LOGIC & KINEMATIC MODEL
+// ============================================================================
+var DCOLS = [0xd69e2e, 0x3182ce, 0x2f855a, 0xdd6b20, 0x805ad5, 0x00b5d8, 0xecc94b, 0x4299e1, 0x48bb78, 0xed8936, 0x9f7aea, 0x0bc5ea];
+var DNAMES = ['ALPHA','BRAVO','CHARLIE','DELTA','ECHO','FOXTROT','GOLF','HOTEL','IDA','JULIET','KILO','LIMA'];
+
+var SPAWNS = [];
+// Generate spawn points in a grid around the central base
+[ [0,0], [20,20], [-20,20], [0,-25], [25,-15], [-25,-15], [15,35], [-15,35], [35,0], [-35,0], [0,40], [25,-30] ].forEach(o => {
+    SPAWNS.push({x: o[0], y: 1.5, z: o[1]});
+});
+
+function Drone(id) {
+    this.id = id; 
+    // Drones 0, 4, and 8 are designated leaders of their respective waves
+    this.isLeader = (id === 0 || id === 4 || id === 8); 
+    this.col = DCOLS[id % DCOLS.length];
+    
+    this.pos = new THREE.Vector3(SPAWNS[id].x, SPAWNS[id].y, SPAWNS[id].z);
+    this.wps = []; 
+    this.wpIdx = 0; 
+    
+    // Initial Energy Budget (in milliCycles)
+    this.power = 10000; 
+    this.signal = 90 + Math.random()*10;
+    this.phase = 'IDLE'; 
+    this.alive = true; 
+    this.deployed = false; 
+    
+    this.speed = 24;
+    this.collWarn = false; 
+    this.tgtIdx = null; 
+    
+    this.trailPts = []; 
+    this.trailLine = null;
+    this.lastYaw = 0; 
+    this.switchOverhead = 0; 
+    this.waveNum = Math.floor(id/4) + 1;
+    
+    this.g = new THREE.Group(); 
+    this._buildMesh(); 
+    
+    scene.add(this.g);
+    this.g.position.copy(this.pos); 
+    this.g.visible = false;
+}
+
+Drone.prototype._buildMesh = function() {
+    // High-fidelity Chassis
+    var chassis = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 0.8, 2.5), 
+        new THREE.MeshStandardMaterial({color: 0xdddddd, roughness: 0.3, metalness: 0.6})
+    );
+    this.g.add(chassis);
+    
+    // Identity Core
+    var core = new THREE.Mesh(
+        new THREE.SphereGeometry(0.8, 12, 12),
+        new THREE.MeshStandardMaterial({color: this.col, emissive: this.col, emissiveIntensity: 0.4})
+    );
+    core.position.y = 0.5;
+    this.g.add(core);
+
+    // Quad Arms & Rotors
+    this.rotors = [];
+    [ [1.8, 1.8], [1.8, -1.8], [-1.8, 1.8], [-1.8, -1.8] ].forEach((r, i) => {
+        // Arm
+        var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3), new THREE.MeshStandardMaterial({color: 0x222222}));
+        arm.position.set(r[0]/2, 0, r[1]/2); 
+        arm.rotation.x = Math.PI/2; 
+        arm.rotation.z = Math.atan2(r[0], r[1]);
+        this.g.add(arm);
+        
+        // Motor Housing
+        var motor = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.5), new THREE.MeshStandardMaterial({color: 0x555555}));
+        motor.position.set(r[0], 0.2, r[1]); 
+        this.g.add(motor);
+        
+        // Blade
+        var blade = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.05, 0.2), new THREE.MeshStandardMaterial({color: 0x111111}));
+        blade.position.set(r[0], 0.5, r[1]); 
+        this.g.add(blade); 
+        this.rotors.push(blade);
+        
+        // Aviation LED Indicators
+        if(i < 2) { 
+            var led = new THREE.Mesh(new THREE.SphereGeometry(0.2), new THREE.MeshBasicMaterial({color: i===0 ? 0xff0000 : 0x00ff00}));
+            led.position.set(r[0], -0.2, r[1]); 
+            this.g.add(led); 
+        }
+    });
+
+    // Leader visual marker
+    if(this.isLeader) {
+        var cr = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.5, 4), new THREE.MeshStandardMaterial({color: 0xd69e2e}));
+        cr.position.y = 1.8; 
+        this.g.add(cr);
+    }
+};
+
+Drone.prototype.deploy = function(wps, tgtIdx) {
+    if(!wps || wps.length < 2) { 
+        log('DRONE ' + DNAMES[this.id] + ' PATH FAIL', 'ld'); 
+        return; 
+    }
+    this.wps = wps.map(p => new THREE.Vector3(p.x, p.y, p.z)); 
+    this.wpIdx = 0; 
+    this.tgtIdx = tgtIdx;
+    
+    this.phase = 'MOVING'; 
+    this.deployed = true; 
+    this.g.visible = true;
+    
+    if(tgtIdx !== null && tgtIdx !== undefined) {
+        TARGETS[tgtIdx].status = 'assigned';
+    }
+};
+
+Drone.prototype.update = function(dt, ss) {
+    if(!this.alive || !this.deployed) return;
+    
+    var spd = this.speed * ss; 
+    var actualDist = 0; 
+    var actualClimb = 0;
+    
+    // Kinematic Movement Loop
+    if(this.wpIdx < this.wps.length) {
+        var tgt = this.wps[this.wpIdx];
+        var dir = tgt.clone().sub(this.pos);
+        var dist = dir.length();
+        
+        if(dist < 3.2) {
+            this.wpIdx++;
+            
+            // Check if reached final target
+            if(this.wpIdx >= this.wps.length && this.tgtIdx !== null && this.tgtIdx !== undefined) {
+                TARGETS[this.tgtIdx].status = 'reached'; 
+                this.phase = 'PATROL';
+                
+                // Form a protective patrol circle around the target
+                var spreadAngle = (this.id % 4) * (Math.PI/2); 
+                var spreadR = 12;
+                this.pos.x = TARGETS[this.tgtIdx].x + Math.cos(spreadAngle) * spreadR; 
+                this.pos.z = TARGETS[this.tgtIdx].z + Math.sin(spreadAngle) * spreadR; 
+                this.pos.y = 20;
+                
+                log(DNAMES[this.id] + ' REACHED OBJ-' + TARGETS[this.tgtIdx].name, 'li'); 
+                
+                updateTargetVis(); 
+                buildTargetList();
+            }
+        } else {
+            dir.normalize(); 
+            var prevY = this.pos.y;
+            
+            // Calculate movement step
+            var moveStep = Math.min(spd * dt, dist);
+            this.pos.addScaledVector(dir, moveStep);
+            
+            // Log distances for power calculation
+            actualDist = Math.sqrt(Math.pow(dir.x*moveStep, 2) + Math.pow(dir.z*moveStep, 2)); // Horizontal dist
+            actualClimb = Math.max(0, this.pos.y - prevY); // Only penalize going UP against gravity
+            
+            // Calculate Yaw rotation towards target
+            var targetYaw = Math.atan2(dir.x, dir.z); 
+            
+            // Smoothly interpolate rotation
+            // Handle wrap-around at PI/-PI
+            var yawDiff = targetYaw - this.g.rotation.y;
+            while(yawDiff > Math.PI) yawDiff -= Math.PI*2;
+            while(yawDiff < -Math.PI) yawDiff += Math.PI*2;
+            
+            this.g.rotation.y += yawDiff * Math.min(1, dt * 6);
+            
+            // Dynamic Tilt Physics (Pitch and Roll based on velocity vector)
+            // Forward pitch based on horizontal speed
+            var pitchAmount = 0.25 * (actualDist / (spd * dt)); 
+            this.g.rotation.x = pitchAmount * Math.cos(this.g.rotation.y);
+            this.g.rotation.z = -pitchAmount * Math.sin(this.g.rotation.y);
+        }
+    } else {
+        // Reset tilt when hovering/patrolling
+        this.g.rotation.x *= 0.9;
+        this.g.rotation.z *= 0.9;
+    }
+    
+    // Distance tracking for UI
+    if(this.tgtIdx !== null && this.tgtIdx !== undefined) {
+        var t = TARGETS[this.tgtIdx]; 
+        this.distToTarget = Math.sqrt(Math.pow(this.pos.x - t.x, 2) + Math.pow(this.pos.z - t.z, 2));
+    }
+
+    // ==============================================================
+    // RESEARCH PAPER: LINEAR REGRESSION ENERGY MODEL
+    // Formula: P = β₀ + β₁(v_xy) + β₂(v_z) + β₃(ω)
+    // Values dynamically pulled from UI Sliders
+    // ==============================================================
+    var moving = (this.phase === 'MOVING' || this.phase === 'RTB');
+    
+    // Pull parameters from Research Paper (Cabuk et al. 2024 Linear Regression)
+    var Beta0 = 3.61731127;
+    var Beta1 = 0.15371393;
+    var Beta2 = -0.11874969;
+    var Beta3 = 8.85335471;
+    
+    // CPU overhead for running the ACO
+    var CPU_Mult = this.isLeader ? 3.0 : 0.5; 
+
+    // Apply linear regression model variables
+    var hoverCost = moving ? (Beta0 * dt) : (0.2 * dt); // Resting uses fraction of hover
+    var fwdCost   = moving ? (Beta1 * actualDist) : 0;
+    var climbCost = moving ? (Math.abs(Beta2) * actualClimb) : 0;
+    
+    var turnStep  = moving ? Math.abs(this.lastYaw !== undefined ? (this.g.rotation.y - this.lastYaw) : 0) : 0;
+    var yawCost   = moving ? (Beta3 * Math.min(turnStep, 0.5)) : 0;
+    
+    this.lastYaw = this.g.rotation.y;
+    
+    // Sum total cost and apply to battery pool
+    var totalDrain = (hoverCost + fwdCost + climbCost + yawCost + (CPU_Mult * dt)) * ss;
+    this.power = Math.max(0, this.power - totalDrain);
+
+    // Minor signal noise
+    this.signal = Math.max(50, Math.min(100, this.signal + (Math.random() - 0.5) * 0.4));
+    
+    // Visual Animations (Rotors and Hover Bob)
+    for(var i=0; i<this.rotors.length; i++) {
+        this.rotors[i].rotation.y += dt * (i%2 === 0 ? 40 : -40) * ss;
+    }
+    
+    this.g.position.copy(this.pos);
+    
+    // Add floating effect when patrolling
+    if(this.phase === 'PATROL') {
+        this.g.position.y += 0.4 * Math.sin(Date.now() * 0.003 + this.id);
+    }
+    
+    // Flight Path Trail Rendering
+    var last = this.trailPts[this.trailPts.length - 1];
+    if(!last || this.pos.distanceTo(last) > 4.0) {
+        this.trailPts.push(this.pos.clone()); 
+        
+        if(this.trailPts.length > 150) this.trailPts.shift(); // Keep longer trail
+        
+        if(this.trailLine) { 
+            scene.remove(this.trailLine); 
+            this.trailLine.geometry.dispose(); 
+        }
+        
+        if(this.trailPts.length > 2) {
+            var tgeo = new THREE.BufferGeometry().setFromPoints(this.trailPts);
+            var tmat = new THREE.LineBasicMaterial({color: this.col, transparent: true, opacity: 0.6});
+            this.trailLine = new THREE.Line(tgeo, tmat);
+            scene.add(this.trailLine);
+        }
+    }
+};
+
+// Hard collision detection against buildings and other drones
+Drone.prototype.checkCollision = function(others) {
+    this.collWarn = false; 
+    if(!this.deployed) return;
+    
+    // Drone-to-Drone
+    for(var i=0; i<others.length; i++) { 
+        var o = others[i]; 
+        if(o.id === this.id || !o.alive || !o.deployed) continue; 
+        if(this.pos.distanceTo(o.pos) < 12) {
+            this.collWarn = true; 
+            return;
+        } 
+    }
+    
+    // Drone-to-Building (uses safeR cylinder check)
+    for(var j=0; j<OBS.length; j++) { 
+        var ob = OBS[j]; 
+        if(Math.sqrt(Math.pow(this.pos.x - ob.cx, 2) + Math.pow(this.pos.z - ob.cz, 2)) < ob.safeR * 0.6 && this.pos.y < ob.h + 5) {
+            this.collWarn = true;
+            return;
+        } 
+    }
+};
+
+// Initialize Fleet
+var fleet = [];
+function initFleet() {
+    fleet.forEach(d => { 
+        scene.remove(d.g); 
+        if(d.trailLine) scene.remove(d.trailLine); 
+    }); 
+    fleet = [];
+    for(var i=0; i<12; i++) {
+        fleet.push(new Drone(i));
+    }
+}
+initFleet();
+
+// ============================================================================
+// SWARM LEADERSHIP & FAILOVER PROTOCOLS
+// ============================================================================
+var roleRotationInterval = 12; // sim seconds
+var roleRotTimer = 0; 
+var SWITCH_OVERHEAD_NEW = 50; // Context loading energy cost
+var SWITCH_OVERHEAD_OLD = 20; // Handshake energy cost
+var totalSwitches = 0;
+
+function promoteToLeader(drone, isFail) {
+    var waveId = drone.waveNum - 1;
+    var waveDrones = WAVE_DRONES[waveId];
+    
+    // Demote current leader
+    waveDrones.forEach(dId => {
+        var d = fleet[dId]; 
+        if(!d || !d.isLeader || d.id === drone.id) return;
+        
+        d.isLeader = false; 
+        d.g.children.forEach(c => {
+            if(c.geometry && c.geometry.type === 'ConeGeometry') c.visible = false;
+        });
+        
+        d.power = Math.max(0, d.power - SWITCH_OVERHEAD_OLD); 
+        d.switchOverhead += SWITCH_OVERHEAD_OLD;
+        log('UNIT ' + DNAMES[d.id] + ' DEMOTED (-' + SWITCH_OVERHEAD_OLD + 'mC)', 'lw');
+    });
+    
+    // Promote new leader
+    var overhead = isFail ? SWITCH_OVERHEAD_NEW * 1.5 : SWITCH_OVERHEAD_NEW;
+    drone.power = Math.max(0, drone.power - overhead); 
+    drone.switchOverhead += overhead; 
+    drone.isLeader = true;
+    
+    drone.g.children.forEach(c => {
+        if(c.geometry && c.geometry.type === 'ConeGeometry') c.visible = true;
+    });
+    
+    totalSwitches++; 
+    log('UNIT ' + DNAMES[drone.id] + ' ASSUMED COMMAND (-' + overhead.toFixed(0) + 'mC)', 'li'); 
+    initCards();
+}
+
+function checkLeaderFailover() {
+    WAVE_DRONES.forEach(waveDrones => {
+        var leader = null, bestFollower = null, bestPwr = -1;
+        
+        waveDrones.forEach(dId => { 
+            var d = fleet[dId]; 
+            if(!d || !d.deployed) return; 
+            
+            if(d.isLeader) {
+                leader = d;
+            } else if(d.alive && d.power > bestPwr) {
+                bestPwr = d.power;
+                bestFollower = d;
+            } 
+        });
+        
+        // If leader is dead/depleted, instantly promote the healthiest follower
+        if(leader && (!leader.alive || leader.power <= 0) && bestFollower) { 
+            log('CRITICAL: LEADER LOST. FAILOVER TO ' + DNAMES[bestFollower.id], 'ld'); 
+            leader.alive = false; 
+            promoteToLeader(bestFollower, true); 
+        }
+    });
+}
+
+function rotateLeaderRole() {
+    WAVE_DRONES.forEach(waveDrones => {
+        var leader = null, bestFollower = null, bestPwr = -1;
+        
+        waveDrones.forEach(dId => { 
+            var d = fleet[dId]; 
+            if(!d || !d.deployed || !d.alive) return; 
+            
+            if(d.isLeader) {
+                leader = d;
+            } else if(d.power > bestPwr) {
+                bestPwr = d.power;
+                bestFollower = d;
+            } 
+        });
+        
+        // Optimize battery: Swap if a follower has 15% more battery than current leader
+        if(leader && bestFollower && (bestFollower.power - leader.power) > 15) { 
+            log('ROLE ROTATE: ' + DNAMES[leader.id] + ' -> ' + DNAMES[bestFollower.id], 'lw'); 
+            promoteToLeader(bestFollower, false); 
+        }
+    });
+}
+
+// ============================================================================
+// DEPLOYMENT MODES
+// ============================================================================
+var mMode = 'multi'; 
+var currentWave = 0; 
+var mActive = false;
+
+var WAVE_DRONES = [ [0,1,2,3], [4,5,6,7], [8,9,10,11] ];
+var WAVE_TARGETS = [ [0,1,2,3], [4,5,6,7], [0,1,2,3] ];
+
+function setMode(m) {
+    mMode = m; 
+    document.getElementById('btnMulti').className = 'cb' + (m === 'multi' ? ' sel' : ''); 
+    document.getElementById('btnSingle').className = 'cb' + (m === 'single' ? ' sel' : '');
+    document.getElementById('rmode').textContent = m === 'multi' ? 'MULTI-TGT' : 'LEADER-FOL'; 
+    log('DEPLOYMENT MODE SET: ' + (m === 'multi' ? 'INDEPENDENT MULTI' : 'SWARM (LEADER-FOLLOWER)'), 'li');
+}
+
+function deployWave() {
+    if(currentWave >= 3) { 
+        log('ALL WAVES DEPLOYED. STANDING BY.', 'lw'); 
+        return; 
+    }
+    
+    mActive = true; 
+    var dIds = WAVE_DRONES[currentWave];
+    var tIds = WAVE_TARGETS[currentWave];
+    
+    document.getElementById('mphase').textContent = 'WAVE ' + (currentWave+1) + ' DEPLOYING'; 
+    log('=== EXECUTING WAVE ' + (currentWave+1) + ' LAUNCH ===', 'li');
+    
+    if(currentWave > 0) evaporatePheromones(); // Evaporate between waves
+
+    if(mMode === 'multi') {
+        // Multi-Target: Every drone runs heavy ACO to its own specific target
+        dIds.forEach((dId, i) => {
+            var d = fleet[dId];
+            var tIdx = tIds[i];
+            var tgt = TARGETS[tIdx];
+            
+            var start = {x: d.pos.x, y: d.pos.y, z: d.pos.z};
+            var end = {x: tgt.x, y: 15, z: tgt.z};
+            
+            var wps = ACO.plan(start, end, 16); 
+            d.deploy(wps, tIdx); 
+            showPath('d'+dId, wps, DCOLS[dId % DCOLS.length], 0.8);
+        });
+    } else {
+        // Single Target (Leader-Follower): Only Leader runs ACO to save CPU
+        var leaderId = dIds[0];
+        var leader = fleet[leaderId];
+        var tIdx = tIds[0];
+        var tgt = TARGETS[tIdx];
+        
+        var start = {x: leader.pos.x, y: leader.pos.y, z: leader.pos.z};
+        var end = {x: tgt.x, y: 15, z: tgt.z};
+        
+        var leaderWps = ACO.plan(start, end, 16); 
+        leader.deploy(leaderWps, tIdx); 
+        showPath('d'+leaderId, leaderWps, DCOLS[leaderId % DCOLS.length], 1.0);
+        
+        // Rigid formation offsets relative to leader heading
+        var FOFFSETS = [
+            {fwd: -12, right: 15, alt: 0}, // Right wing
+            {fwd: -12, right: -15, alt: 0}, // Left wing
+            {fwd: -25, right: 0, alt: 0}    // Rear guard
+        ];
+        
+        dIds.slice(1).forEach((dId, fi) => {
+            var d = fleet[dId];
+            var off = FOFFSETS[fi];
+            
+            var followerWps = leaderWps.map((wp, wi) => {
+                var heading = 0;
+                if(wi < leaderWps.length - 1) { 
+                    var nx = leaderWps[wi+1].x - wp.x;
+                    var nz = leaderWps[wi+1].z - wp.z; 
+                    if(Math.sqrt(nx*nx + nz*nz) > 0.01) heading = Math.atan2(nx, nz); 
+                }
+                
+                var cosH = Math.cos(heading), sinH = Math.sin(heading);
+                var rotX = off.fwd*sinH + off.right*cosH;
+                var rotZ = off.fwd*cosH - off.right*sinH;
+                return {x: wp.x + rotX, y: wp.y + off.alt, z: wp.z + rotZ};
+            });
+            
+            // Validate follower offset path against buildings
+            var collision = false; 
+            for(var wi=0; wi<followerWps.length-1; wi++) { 
+                if(!ACO.segClear(followerWps[wi], followerWps[wi+1])) { 
+                    collision = true; 
+                    break; 
+                } 
+            }
+            
+            // If offset path fails, stack them vertically above leader instead
+            if(collision) {
+                followerWps = leaderWps.map(wp => ({x: wp.x, y: wp.y + ([4, 8, 12][fi] || 4), z: wp.z}));
+            }
+            
+            d.deploy(followerWps, tIdx); 
+            showPath('d'+dId, followerWps, DCOLS[dId % DCOLS.length], 0.5);
+        });
+    }
+    
+    updateTargetVis(); 
+    buildTargetList(); 
+    updatePheroViz();
+    
+    document.getElementById('rwave').textContent = (currentWave+1); 
+    document.getElementById('mphase').textContent = 'WAVE ' + (currentWave+1) + ' ACTIVE';
+    document.getElementById('hst').textContent = 'WAVE ' + (currentWave+1) + ' ACTIVE'; 
+    document.getElementById('hst').style.color = 'var(--accent-green)';
+    
+    currentWave++; 
+    
+    var btnStr = currentWave < 3 ? 'LAUNCH WAVE ' + (currentWave+1) : 'ALL DEPLOYED';
+    document.querySelector('button[onclick="deployWave()"]').textContent = btnStr;
+}
+
+function killLeader() {
+    var killed = false;
+    WAVE_DRONES.forEach(wd => wd.forEach(dId => {
+        var d = fleet[dId]; 
+        if(d && d.isLeader && d.deployed && d.alive && !killed) { 
+            d.power = 0; 
+            d.alive = false; 
+            d.phase = 'DOWN'; 
+            d.g.visible = false; 
+            if(d.trailLine) scene.remove(d.trailLine); 
+            killed = true; 
+            log('TEST COMMAND: FORCED LEADER SHUTDOWN', 'ld');
+        }
+    }));
+}
+
+function doRTB() {
+    fleet.forEach((d, i) => {
+        if(!d.deployed || !d.alive) return;
+        
+        var start = {x: d.pos.x, y: d.pos.y, z: d.pos.z};
+        var end = {x: SPAWNS[i].x, y: 1.5, z: SPAWNS[i].z};
+        var wps = ACO.plan(start, end, 10);
+        
+        d.deploy(wps, null); 
+        d.tgtIdx = null; 
+        d.phase = 'RTB'; 
+        
+        showPath('d'+i, wps, DCOLS[i % DCOLS.length], 0.55);
+    });
+    
+    document.getElementById('mphase').textContent = 'RTB - ALL UNITS'; 
+    document.getElementById('hst').textContent = 'EMERGENCY RTB'; 
+    document.getElementById('hst').style.color = 'var(--accent-red)';
+    log('GLOBAL OVERRIDE: ALL UNITS RETURNING TO BASE', 'lw');
+}
+
+// ============================================================================
+// UI SYNC & RENDER UPDATES
+// ============================================================================
+
+// Removed slider DOM sync since the parameters are hardcoded.
+
+function initCards() {
+    var c = document.getElementById('dcards'); 
+    c.innerHTML = '';
+    
+    fleet.forEach((d, i) => {
+        var div = document.createElement('div'); 
+        div.className = 'dc' + (d.isLeader ? ' lead' : '') + ' idle'; 
+        div.id = 'dc' + i;
+        
+        div.innerHTML = `
+            <div class="dn ${d.isLeader ? 'l' : 'f'}">
+                W${d.waveNum}-${DNAMES[i]}
+                <span class="pb pm" id="ph${i}">IDLE</span>
+            </div>
+            <div class="br">
+                <span class="bl">PWR</span>
+                <div class="bt"><div class="bf pw" id="pw${i}" style="width:100%"></div></div>
+                <span class="bv" id="pv${i}">10k</span>
+            </div>
+            <div class="br">
+                <span class="bl">SIG</span>
+                <div class="bt"><div class="bf sg" id="sg${i}" style="width:95%"></div></div>
+                <span class="bv" id="sv${i}">95%</span>
+            </div>
+            <div class="ds">
+                <span id="dst${i}" class="sa">STANDBY</span>
+                <span>ALT:<span id="al${i}">--</span></span>
+                <span>D:<span id="dd${i}" style="color:var(--accent-blue)">--</span></span>
+            </div>
+            <div class="ds" style="margin-top:2px;">
+                TGT: <span id="tg${i}" style="color:var(--text-main);font-weight:700;">NONE</span>
+            </div>
+        `;
+        c.appendChild(div);
+    });
+}
+initCards();
+
+function updateCards() {
+    var activeCt = 0;
+    
+    fleet.forEach((d, i) => {
+        var pw = Math.max(0, d.power);
+        var pwPct = pw / 100; // 10000 max = 100%
+        
+        var pwEl = document.getElementById('pw'+i);
+        if(pwEl) {
+            pwEl.style.width = pwPct + '%'; 
+            pwEl.className = 'bf pw' + (pw < 2000 ? ' lo' : '');
+        }
+        
+        var pvEl = document.getElementById('pv'+i);
+        if(pvEl) pvEl.textContent = pw >= 1000 ? (pw/1000).toFixed(1) + 'k' : pw.toFixed(0);
+        
+        var sgEl = document.getElementById('sg'+i);
+        if(sgEl) sgEl.style.width = d.signal + '%';
+        
+        var svEl = document.getElementById('sv'+i);
+        if(svEl) svEl.textContent = d.signal.toFixed(0) + '%';
+        
+        var alEl = document.getElementById('al'+i);
+        if(alEl) alEl.textContent = d.pos.y.toFixed(0);
+        
+        var ddEl = document.getElementById('dd'+i);
+        if(ddEl) ddEl.textContent = d.tgtIdx !== null ? d.distToTarget.toFixed(0) : '--';
+        
+        var phEl = document.getElementById('ph'+i); 
+        if(phEl) { 
+            phEl.textContent = d.phase; 
+            phEl.className = 'pb ' + (d.phase === 'MOVING' ? 'pa' : d.phase === 'RTB' ? 'pr' : d.phase === 'PATROL' ? 'pp' : 'pm'); 
+        }
+        
+        var dstEl = document.getElementById('dst'+i); 
+        if(dstEl) {
+            dstEl.textContent = d.collWarn ? 'COLLISION' : d.deployed && d.alive ? 'ACTIVE' : 'STANDBY'; 
+            dstEl.className = d.collWarn ? 'sw' : d.deployed && d.alive ? 'sa' : 'se';
+        }
+        
+        var tgEl = document.getElementById('tg'+i);
+        if(tgEl) tgEl.textContent = d.tgtIdx !== null ? 'OBJ-' + TARGETS[d.tgtIdx].name : 'NONE';
+        
+        var card = document.getElementById('dc'+i); 
+        if(card) {
+            card.className = 'dc' + (d.isLeader ? ' lead' : '') + (d.collWarn ? ' warn' : '') + ((!d.deployed) ? ' idle' : '');
+        }
+        
+        if(d.deployed && d.alive) activeCt++;
+    });
+    
+    document.getElementById('rad').textContent = activeCt + '/12';
+    document.getElementById('rnext').textContent = Math.max(0, roleRotationInterval - roleRotTimer).toFixed(0) + 's';
+}
+
+// ============================================================================
+// MINIMAP SYSTEM
+// ============================================================================
+var mmc = document.getElementById('mmc');
+var mmx = mmc.getContext('2d');
+var MM = 180; 
+var MMS = MM / (WORLD * 2);
+
+mmc.addEventListener('click', e => {
+    var rect = mmc.getBoundingClientRect(); 
+    
+    // Map click pixel back to world coordinates
+    var wx = (e.clientX - rect.left) * (MM / rect.width) / MMS - WORLD;
+    var wz = (e.clientY - rect.top) * (MM / rect.height) / MMS - WORLD;
+    
+    CAMTGT.set(wx, 0, wz); 
+    CAM = 'orbit';
+});
+
+function drawMinimap() {
+    mmx.clearRect(0, 0, MM, MM); 
+    
+    // Base Background
+    mmx.fillStyle = '#f8fafc'; 
+    mmx.fillRect(0, 0, MM, MM);
+    
+    // Grid Lines
+    mmx.strokeStyle = '#e2e8f0'; 
+    mmx.lineWidth = 1;
+    for(var gi=0; gi<=10; gi++) { 
+        var gp = gi/10 * MM; 
+        mmx.beginPath(); mmx.moveTo(gp, 0); mmx.lineTo(gp, MM); mmx.stroke(); 
+        mmx.beginPath(); mmx.moveTo(0, gp); mmx.lineTo(MM, gp); mmx.stroke(); 
+    }
+    
+    // Buildings/Obstacles
+    OBS.forEach(o => {
+        var px = (o.cx + WORLD) * MMS;
+        var pz = (o.cz + WORLD) * MMS;
+        var r = Math.max(2, o.safeR * MMS);
+        
+        mmx.fillStyle = 'rgba(160, 174, 192, 0.4)'; 
+        mmx.beginPath(); 
+        mmx.arc(px, pz, r, 0, Math.PI*2); 
+        mmx.fill();
+    });
+    
+    // Targets
+    TARGETS.forEach(t => {
+        var px = (t.x + WORLD) * MMS;
+        var pz = (t.z + WORLD) * MMS;
+        var col = t.status === 'reached' ? '#38a169' : t.status === 'assigned' ? '#d69e2e' : '#e53e3e';
+        
+        mmx.fillStyle = col; 
+        mmx.beginPath(); 
+        mmx.arc(px, pz, 4, 0, Math.PI*2); 
+        mmx.fill();
+    });
+    
+    // Drones
+    fleet.forEach((d, i) => {
+        if(!d.deployed || !d.alive) return; 
+        
+        var px = (d.pos.x + WORLD) * MMS;
+        var pz = (d.pos.z + WORLD) * MMS;
+        var colStr = '#' + DCOLS[i % DCOLS.length].toString(16).padStart(6, '0');
+        
+        mmx.fillStyle = colStr; 
+        mmx.beginPath(); 
+        mmx.arc(px, pz, d.isLeader ? 4 : 2, 0, Math.PI*2); 
+        mmx.fill();
+        
+        if(d.isLeader) { 
+            mmx.strokeStyle = colStr; 
+            mmx.lineWidth = 1; 
+            mmx.beginPath(); 
+            mmx.arc(px, pz, 6, 0, Math.PI*2); 
+            mmx.stroke(); 
+        }
+    });
+    
+    // Camera Target Crosshair
+    var cpx = (CAMTGT.x + WORLD) * MMS;
+    var cpz = (CAMTGT.z + WORLD) * MMS;
+    mmx.strokeStyle = 'rgba(0, 0, 0, 0.6)'; 
+    mmx.lineWidth = 1.5;
+    mmx.beginPath(); mmx.arc(cpx, cpz, 6, 0, Math.PI*2); mmx.stroke();
+    mmx.beginPath(); mmx.moveTo(cpx-8, cpz); mmx.lineTo(cpx+8, cpz); mmx.stroke();
+    mmx.beginPath(); mmx.moveTo(cpx, cpz-8); mmx.lineTo(cpx, cpz+8); mmx.stroke();
+}
+
+// ============================================================================
+// CAMERA CONTROLS
+// ============================================================================
+var isDrag = false, pm = {x:0, y:0};
+
+document.addEventListener('mousedown', e => { 
+    if(e.target.tagName !== 'CANVAS') return;
+    isDrag = true; 
+    pm = {x: e.clientX, y: e.clientY}; 
+}); 
+
+document.addEventListener('mouseup', () => isDrag = false);
+
+document.addEventListener('mousemove', e => { 
+    if(!isDrag || CAM !== 'orbit') return; 
+    CAMTHETA += (e.clientX - pm.x) * 0.007; 
+    CAMPHI = Math.max(0.08, Math.min(Math.PI/2.05, CAMPHI - (e.clientY - pm.y)*0.006)); 
+    pm = {x: e.clientX, y: e.clientY}; 
+});
+
+document.addEventListener('wheel', e => { 
+    if(e.target.tagName !== 'CANVAS') return;
+    CAMR = Math.max(20, Math.min(800, CAMR + e.deltaY * 0.15)); 
+});
+
+function getActiveLeader() {
+    var waveIdx = Math.max(0, currentWave - 1);
+    var waveDrones = WAVE_DRONES[waveIdx];
+    
+    for(var i=0; i<waveDrones.length; i++) { 
+        var d = fleet[waveDrones[i]]; 
+        if(d && d.isLeader && d.deployed && d.alive) return d; 
+    }
+    
+    for(var j=0; j<waveDrones.length; j++) { 
+        var d2 = fleet[waveDrones[j]]; 
+        if(d2 && d2.deployed && d2.alive) return d2; 
+    }
+    
+    for(var k=0; k<fleet.length; k++) {
+        if(fleet[k] && fleet[k].deployed && fleet[k].alive) return fleet[k]; 
+    }
+    
+    return null;
+}
+
+function updateCamera() {
+    if(CAM === 'orbit') { 
+        camera.position.set(
+            CAMTGT.x + CAMR * Math.sin(CAMPHI) * Math.sin(CAMTHETA), 
+            CAMTGT.y + CAMR * Math.cos(CAMPHI), 
+            CAMTGT.z + CAMR * Math.sin(CAMPHI) * Math.cos(CAMTHETA)
+        ); 
+        camera.lookAt(CAMTGT); 
+    } 
+    else if(CAM === 'top') { 
+        camera.position.set(0, CAMR * 1.8, 0.01); 
+        camera.lookAt(0, 0, 0); 
+    } 
+    else if(CAM === 'follow') { 
+        var l = getActiveLeader(); 
+        if(l && l.deployed) { 
+            CAMTGT.lerp(l.pos, 0.05); 
+            camera.position.set(
+                l.pos.x + 40 * Math.sin(CAMTHETA),
+                l.pos.y + 35,
+                l.pos.z + 40 * Math.cos(CAMTHETA)
+            ); 
+            camera.lookAt(l.pos); 
+        } 
+    } 
+    else if(CAM === 'chase') { 
+        var l2 = getActiveLeader(); 
+        if(l2 && l2.deployed) { 
+            var chaseTgt = new THREE.Vector3(
+                l2.pos.x - 25 * Math.sin(l2.g.rotation.y),
+                l2.pos.y + 12,
+                l2.pos.z - 25 * Math.cos(l2.g.rotation.y)
+            );
+            camera.position.lerp(chaseTgt, 0.08); 
+            camera.lookAt(l2.pos); 
+        } 
+    }
+}
+
+// ============================================================================
+// MAIN SIMULATION LOOP
+// ============================================================================
+var paused = false, SS = 1, mSec = 0, lastT = performance.now();
+var blinkT = 0, blinkOn = true, animT = 0, logT = 0, phVT = 0;
+
+function fmtT(s) { 
+    return [Math.floor(s/3600), Math.floor((s%3600)/60), Math.floor(s%60)].map(x => String(x).padStart(2, '0')).join(':'); 
+}
+
+function togglePause() { 
+    paused = !paused; 
+    document.getElementById('bplay').textContent = paused ? 'RESUME' : 'PAUSE'; 
+    document.getElementById('bplay').className = paused ? 'cb' : 'cb act'; 
+}
+
+function doReset() {
+    paused = false; 
+    mSec = 0; 
+    mActive = false; 
+    currentWave = 0; 
+    roleRotTimer = 0; 
+    totalSwitches = 0; 
+    
+    ACO.totalIters = 0; 
+    ACO.globalBest = Infinity; 
+    ACO.converged = false; 
+    ACO.stag = 0; 
+    totalPhDeposits = 0;
+    
+    initPheromones(); 
+    TARGETS.forEach(t => t.status = 'pending'); 
+    
+    Object.keys(pathObjs).forEach(k => {
+        var l = pathObjs[k];
+        if(l) { scene.remove(l); l.geometry.dispose(); l.material.dispose(); }
+    }); 
+    pathObjs = {};
+    
+    pheroViz.forEach(l => { scene.remove(l); l.geometry.dispose(); l.material.dispose(); }); 
+    pheroViz = []; 
+    
+    initFleet(); 
+    initCards(); 
+    updateTargetVis(); 
+    buildTargetList();
+    
+    document.getElementById('bplay').textContent = 'PAUSE'; 
+    document.getElementById('bplay').className = 'cb act'; 
+    document.getElementById('hst').textContent = 'STANDBY';
+    document.getElementById('mphase').textContent = 'STANDBY'; 
+    document.querySelector('button[onclick="deployWave()"]').textContent = 'LAUNCH WAVE 1'; 
+    
+    log('SYSTEM PURGED. READY FOR NEW COMMAND.', 'li');
+}
+
+function animate() {
+    requestAnimationFrame(animate); 
+    
+    var now = performance.now();
+    // Cap dt to prevent huge jumps if tab is backgrounded
+    var rawDt = Math.min((now - lastT) / 1000, 0.05); 
+    lastT = now; 
+    
+    var dt = paused ? 0 : rawDt;
+    
+    if(!paused) {
+        mSec += dt * SS; 
+        document.getElementById('timer').textContent = fmtT(mSec); 
+        animT += dt * SS;
+        
+        // Traffic Simulation
+        updateTraffic(dt, SS);
+
+        // Drone Fleet Simulation
+        fleet.forEach(d => d.update(dt, SS)); 
+        fleet.forEach(d => d.checkCollision(fleet));
+        
+        // Engine Rules
+        checkLeaderFailover();
+        
+        roleRotTimer += dt * SS; 
+        if(roleRotTimer >= roleRotationInterval) { 
+            roleRotTimer = 0; 
+            rotateLeaderRole(); 
+        }
+        
+        // Aesthetic Timers
+        blinkT += dt * SS; 
+        if(blinkT > 0.55) { 
+            blinkT = 0; 
+            blinkOn = !blinkOn; 
+            blinkMeshes.forEach(m => m.visible = blinkOn); 
+        }
+        
+        phVT += dt * SS; 
+        if(phVT > 5) {
+            phVT = 0; 
+            updatePheroViz();
+        }
+        
+        // Alert System
+        var anyCollisions = fleet.some(d => d.collWarn && d.deployed && d.alive);
+        // Collision Warning UI disabled as requested by Commander
+        
+        // Periodic Status Logging
+        logT += dt * SS; 
+        if(logT > 10) { 
+            logT = 0; 
+            var active = fleet.filter(d => d.deployed && d.alive); 
+            if(active.length > 0) {
+                var avgPwr = active.reduce((a, d) => a + d.power, 0) / active.length;
+                log('SYS CHECK: ' + active.length + '/12 UNITS ACTIVE | AVG BATT: ' + avgPwr.toFixed(0) + 'mC'); 
+            }
+        }
+        
+        updateCards();
+    }
+    
+    updateCamera(); 
+    drawMinimap(); 
+    renderer.render(scene, camera);
+}
+
+// Window resizing handler
+window.addEventListener('resize', () => { 
+    camera.aspect = window.innerWidth / window.innerHeight; 
+    camera.updateProjectionMatrix(); 
+    renderer.setSize(window.innerWidth, window.innerHeight); 
+});
+
+// UI Panel Toggles
+var hudState = {lp: true, rp: true, logbox: true, mm: true};
+function toggleHUD(panelId, btnId, label) {
+    var panel = document.getElementById(panelId);
+    var btn = document.getElementById(btnId); 
+    if(!panel || !btn) return;
+    
+    hudState[panelId] = !hudState[panelId];
+    if(hudState[panelId]) { 
+        panel.classList.remove('hud-hidden'); 
+        btn.classList.remove('off'); 
+        btn.textContent = '[ ' + label + ' ]'; 
+    } else { 
+        panel.classList.add('hud-hidden'); 
+        btn.classList.add('off'); 
+        btn.textContent = '[ ' + label + ' OFF ]'; 
+    }
+}
+
+// Boot Sequence
+log('INITIALIZING SWARM-4 TACTICAL ENGINE...', 'li');
+log('BUILDING PROCEDURAL CITY GRID (Size: ' + (WORLD*2) + 'm)', '');
+log('LOADING RESEARCH POWER MODEL β₀, β₁, β₂, β₃...', 'lw');
+animate();
+
+</script>
+</body>
+</html>
